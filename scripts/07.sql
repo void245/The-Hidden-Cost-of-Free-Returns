@@ -183,3 +183,62 @@ WHERE o.order_status = 'Delivered'
   AND p.category = 'Apparel'
 GROUP BY p.subcategory
 ORDER BY overall_return_rate DESC;
+
+----------------------------------------------------
+--Are customers in certain countries returning products more frequently,
+--and are those returns driven by sizing, product quality, or delivery problems?
+
+WITH return_summary AS (
+    SELECT
+        order_item_id,
+        SUM(quantity_returned) AS returned_units,
+        SUM(refund_amount_usd) AS refunds_usd
+    FROM staging.returns
+    GROUP BY order_item_id
+)
+SELECT
+    o.shipping_country,
+    COUNT(DISTINCT o.order_id) AS delivered_orders,
+    SUM(oi.quantity) AS units_sold,
+    SUM(COALESCE(rs.returned_units, 0)) AS units_returned,
+    ROUND(
+        100.0 * SUM(COALESCE(rs.returned_units, 0))
+        / NULLIF(SUM(oi.quantity), 0),
+        2
+    ) AS unit_return_rate,
+    ROUND(SUM(COALESCE(rs.refunds_usd, 0)), 2) AS refunds_usd
+FROM staging.orders o
+JOIN staging.order_items oi
+    ON o.order_id = oi.order_id
+LEFT JOIN return_summary rs
+    ON oi.order_item_id = rs.order_item_id
+WHERE o.order_status = 'Delivered'
+GROUP BY o.shipping_country
+HAVING SUM(oi.quantity) >= 200
+ORDER BY unit_return_rate DESC;
+
+-------------------------------------------------------------------------------------------------------------------
+-- Find out WHY countries have different return rates
+-------------------------------------------------------------------------------------------------------------------
+
+SELECT
+    o.shipping_country,
+    r.return_reason,
+    SUM(r.quantity_returned) AS units_returned,
+    ROUND(SUM(r.refund_amount_usd), 2) AS refunds_usd,
+    ROUND(
+        100.0 * SUM(r.quantity_returned) /
+        SUM(SUM(r.quantity_returned)) OVER (
+            PARTITION BY o.shipping_country
+        ),
+        2
+    ) AS percentage_of_country_returns
+FROM staging.returns r
+JOIN staging.orders o
+    ON r.order_id = o.order_id
+GROUP BY
+    o.shipping_country,
+    r.return_reason
+ORDER BY
+    o.shipping_country,
+    units_returned DESC;
