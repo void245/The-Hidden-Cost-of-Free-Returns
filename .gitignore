@@ -1,0 +1,12 @@
+# Local configuration and credentials
+.env
+.env.local
+
+# Database backups and local exports
+*.backup
+*.dump
+*.bak
+
+# Operating-system files
+.DS_Store
+Thumbs.db

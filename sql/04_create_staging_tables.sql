@@ -1,4 +1,6 @@
-SELECT * FROM raw.returns ;
+CREATE SCHEMA IF NOT EXISTS staging;
+
+SELECT * FROM raw.returns;
 -------------------------------------------------------------
 ------------- STAGING FOR CUSTOMERS -------------------------
 -------------------------------------------------------------
